@@ -17,6 +17,12 @@ Everything runs on the phone: no account, no server, and no photo is ever upload
 
 <br>
 
+[![Download the Android APK](https://img.shields.io/github/v/release/talha-shahzad/formforge?label=Download%20APK&logo=android&logoColor=white&color=F5C518&style=for-the-badge)](https://github.com/talha-shahzad/formforge/releases/latest)
+
+<sub>Android phones · free · installs in a minute ([how](#install-on-android))</sub>
+
+<br>
+
 <img src="docs/screenshots/exercise-3d.png" width="260" alt="Lat pulldown page: grip choices on top, the 3D figure under them with the lats painted red, and the docked bar counting down the rest before set 2 of 3 at 40 kg × 12">
 &nbsp;
 <img src="docs/screenshots/scan.png" width="260" alt="Scan result: a leg press photo identified as Leg Press at 69%, with Hack Squat and Incline Press Machine as the next guesses">
@@ -39,6 +45,7 @@ Everything runs on the phone: no account, no server, and no photo is ever upload
 - [Screens](#screens)
 - [By the numbers](#by-the-numbers)
 - [Tech stack and architecture](#tech-stack-and-architecture)
+- [Install on Android](#install-on-android)
 - [Run it](#run-it)
 - [Build the Android APK](#build-the-android-apk)
 - [Working on the content](#working-on-the-content)
@@ -242,6 +249,14 @@ flowchart TB
 ```
 
 ---
+
+## Install on Android
+
+1. Open the [latest release](https://github.com/talha-shahzad/formforge/releases/latest) on your phone and download the `.apk` file under **Assets**.
+2. Open it. If Android asks, allow your browser or file manager to install unknown apps.
+3. Tap **Install**. A new version installs over the old one and keeps your logged sets.
+
+The APK is for Android phones (arm64) and is signed with React Native's standard debug key: fine for installing it yourself, not a Play Store build.
 
 ## Run it
 
