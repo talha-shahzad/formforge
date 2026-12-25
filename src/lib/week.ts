@@ -10,12 +10,19 @@ import { historyByItem, itemKey, type PlanItem, type WorkoutPlan } from './worko
  * Monday next week are separate things: changing or copying one never touches the other.
  * What was actually done on a day is read from the logged sets, not stored here.
  */
-export type DayItem = { machineId: string; variationId?: string | null; sets: number; reps: number };
+export type DayItem = {
+  machineId: string;
+  variationId?: string | null;
+  sets: number;
+  reps: number;
+  /** A weight set by a programme (home dumbbells or kettlebell), in kg. Absent where the autopilot decides. */
+  weight?: number;
+};
 
 export type DayPlan = {
   title: string;
   items: DayItem[];
-  /** Who put it there: you, a copy of last week, or the beginner programme. */
+  /** Who put it there: you, a copy of last week, or a programme. */
   from: 'you' | 'copy' | 'programme';
 };
 
@@ -117,12 +124,15 @@ export function toWorkout(day: DayPlan, recentSets: SetRow[], now = Date.now()):
     const machine = MACHINE_BY_ID[item.machineId];
     if (!machine) continue;
     const suggestion = suggestNext(machine, history[itemKey(item)] ?? []);
+    // A home exercise from a programme keeps the programme's reps (and weight, when it sets one):
+    // its week-by-week schedule is the progression there, not the autopilot.
+    const scheduled = day.from === 'programme' && (machine.load === 'body' || item.weight != null);
     items.push({
       machineId: item.machineId,
       variationId: item.variationId ?? null,
       sets: item.sets,
-      reps: suggestion.reps || item.reps,
-      weight: suggestion.weight,
+      reps: scheduled ? item.reps : suggestion.reps || item.reps,
+      weight: item.weight ?? suggestion.weight,
       why: day.from === 'programme' ? 'from your programme' : 'planned for today',
       suggestion,
     });

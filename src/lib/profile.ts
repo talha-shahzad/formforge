@@ -23,7 +23,7 @@ export type Profile = {
 };
 
 export const EXPERIENCES: { id: Experience; label: string; effect: string }[] = [
-  { id: 'new', label: 'New to it', effect: 'Each exercise opens with a short guide to finding your first weight.' },
+  { id: 'new', label: 'New to it', effect: 'Each exercise opens with a short guide to finding your first weight. Programmes on the Workout tab plan eight weeks for you: Beginner at the gym, or Women at home.' },
   { id: 'some', label: 'Some months', effect: 'The first-weight guide is one tap away on an exercise you have not done.' },
   { id: 'regular', label: 'Years', effect: 'No guides. The first-weight guide stays one tap away if you want it.' },
 ];

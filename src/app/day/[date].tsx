@@ -223,7 +223,7 @@ export default function DayScreen() {
                 <Small>Press the number of sets to change it. Open an exercise from the Library to read how it is done.</Small>
                 <Button title="Add an exercise" variant="secondary" onPress={() => setPicking(true)} />
                 <Row style={{ justifyContent: 'space-between' }}>
-                  <Small style={{ flex: 1 }}>{plan.from === 'programme' ? 'From the beginner programme.' : plan.from === 'copy' ? 'Copied from the week before.' : 'Planned by you.'}</Small>
+                  <Small style={{ flex: 1 }}>{plan.from === 'programme' ? 'From your programme.' : plan.from === 'copy' ? 'Copied from the week before.' : 'Planned by you.'}</Small>
                   <LinkText title="Clear this day" tone="danger" onPress={clear} />
                 </Row>
               </>

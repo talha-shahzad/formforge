@@ -16,7 +16,7 @@ import { nextSet } from '@/lib/active-workout';
 import { deleteSet, finishSession, getOpenSession, getRecentSets, getSetsForMachine, getSetsForSession, setSessionPlan, startSession, type SessionRow, type SetRow } from '@/lib/db';
 import { formatTime, kg, minutesSince, setText, thousands } from '@/lib/format';
 import { loadProfile, profileSummary, type Profile } from '@/lib/profile';
-import { programmeAhead } from '@/lib/programme';
+import { programmeAhead, programmeInfo, useRun, weekOfRun, WEEKS } from '@/lib/programme';
 import { weekLine } from '@/lib/progress';
 import { loadReminder, reminderSummary, type Reminder } from '@/lib/reminders';
 import { addDays, copyLastWeek, dateKey, loadDayPlans, mondayOf, setsPerDay, toWorkout, weekOf, type DayPlan } from '@/lib/week';
@@ -37,6 +37,7 @@ export default function WorkoutScreen() {
   const [done, setDone] = useState<Record<string, number>>({});
   const [todayPlan, setTodayPlan] = useState<DayPlan | null>(null);
   const [ahead, setAhead] = useState(0);
+  const run = useRun();
   // The time is state, not a call to the clock during render: the React Compiler reuses anything whose inputs have not changed, so a bare Date.now() would be read once and never again.
   const [now, setNow] = useState(() => Date.now());
 
@@ -148,8 +149,12 @@ export default function WorkoutScreen() {
       <Card style={styles.reminder}>
         <Ionicons name="calendar-outline" size={22} color={ahead ? colors.text : colors.faint} />
         <View style={{ flex: 1 }}>
-          <H3>Beginner programme</H3>
-          <Small>{ahead ? `Running: ${ahead} session${ahead === 1 ? '' : 's'} ahead in your weeks.` : 'Eight weeks on machines, two or three days a week, filled into your weeks for you.'}</Small>
+          <H3>Programmes</H3>
+          <Small>
+            {ahead
+              ? `${run ? programmeInfo(run.id).name : programmeInfo('gym').name}${run ? ` · week ${weekOfRun(run, today) ?? 1} of ${WEEKS}` : ''}: ${ahead} session${ahead === 1 ? '' : 's'} ahead in your weeks.`
+              : 'Eight weeks that tell you what to do each day, and the weight or reps for each week: Beginner at the gym, or Women at home with no equipment.'}
+          </Small>
         </View>
         <LinkText title={ahead ? 'Change' : 'See'} onPress={() => router.push('/programme')} />
       </Card>
@@ -172,7 +177,8 @@ export default function WorkoutScreen() {
               <Platform>
                 <H2>{todayPlan.title}</H2>
                 <Body>
-                  Planned for today: {todayPlan.items.length} exercise{todayPlan.items.length === 1 ? '' : 's'}. Weights are set from your last workouts when you start.
+                  Planned for today: {todayPlan.items.length} exercise{todayPlan.items.length === 1 ? '' : 's'}.{' '}
+                  {todayPlan.from === 'programme' && todayPlan.items.every((i) => MACHINE_BY_ID[i.machineId]?.load === 'body') ? 'Sets and reps come from your programme.' : 'Weights are set from your last workouts when you start.'}
                 </Body>
                 <Button title="Start today's workout" arrow onPress={startToday} />
                 <Button title="Build a different one" variant="secondary" onPress={() => router.push('/workout/plan')} />

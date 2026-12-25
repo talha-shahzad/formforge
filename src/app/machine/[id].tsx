@@ -29,6 +29,7 @@ import { formatDate, kg, relativeDays, setText } from '@/lib/format';
 import { bestE1rm, groupBySession, roundToStep, suggestNext, trendLabel } from '@/lib/overload';
 import { pickPhoto } from '@/lib/photos';
 import { DEFAULT_PROFILE, useProfile } from '@/lib/profile';
+import { homeTarget, homeWeightText, programmeInfo, useRun, WEEKS } from '@/lib/programme';
 import { progressOf } from '@/lib/progress';
 import { restLength, startRest } from '@/lib/rest-timer';
 import { hasStartingWeight } from '@/lib/starting-weight';
@@ -58,6 +59,7 @@ export default function MachineScreen() {
   const [picking, setPicking] = useState(false);
   const [variationId, setVariationId] = useState<string | null>(v ?? null);
   const profile = useProfile();
+  const run = useRun();
   // Where the starting-weight guide is, per exercise on this page.
   const [guides, setGuides] = useState<Record<string, GuideState>>({});
   // A link can arrive while this page is already open; follow it.
@@ -123,7 +125,10 @@ export default function MachineScreen() {
   const guideKey = selectedId ?? machine.id;
   const guide = guides[guideKey] ?? guideAt(profile?.experience === 'new' ? 'open' : 'closed');
   // The guide is for before the first set; once it has found a weight, its answer stays for the rest of this first workout.
-  const firstVisit = suggestion?.trend === 'start' && hasStartingWeight(machine) && (todaySets.length === 0 || guide.phase === 'done');
+  // The home programme sets the reps (and, with dumbbells or a kettlebell, the weight) of its exercises week by week, in place of the autopilot.
+  const scheduled = homeTarget(run ?? null, machine.id, variation?.id, undefined, profile?.care ?? []);
+  // The programme already names a weight, so the guide that finds one is not needed.
+  const firstVisit = suggestion?.trend === 'start' && hasStartingWeight(machine) && scheduled?.weight == null && (todaySets.length === 0 || guide.phase === 'done');
   const guiding = firstVisit && guide.phase === 'open';
   const found = firstVisit && guide.phase === 'done' ? guide.weight : null;
 
@@ -138,8 +143,8 @@ export default function MachineScreen() {
   const cares = caresFor(way, care);
   const progress = progressOf(machine, sessions);
   // One light set before the first real one, at about half the weight, when there is a weight to halve.
-  const target = found ?? suggestion?.weight ?? 0;
-  const warmUp = !cardio && !guiding && machine.load !== 'assisted' && todaySets.length === 0 && target > 0 ? roundToStep(target / 2, machine.weightStep || 2.5) : 0;
+  const target = found ?? scheduled?.weight ?? suggestion?.weight ?? 0;
+  const warmUp = !cardio && !guiding && !scheduled && machine.load !== 'assisted' && todaySets.length === 0 && target > 0 ? roundToStep(target / 2, machine.weightStep || 2.5) : 0;
   const openWay = (way: { machineId: string; variation: { id: string } }) => router.push({ pathname: '/machine/[id]', params: { id: way.machineId, v: way.variation.id } });
 
   // The viewer opens on the 3D figure when there is one that shows this exact exercise. In simple mode,
@@ -150,9 +155,9 @@ export default function MachineScreen() {
 
   // What the bar at the foot of the page says: the next set, newest set's weight first, else the target.
   const lastToday = todaySets[0];
-  const nextReps = suggestion?.reps || machine.repRange[1];
-  const nextWeight = lastToday?.weight ?? found ?? suggestion?.weight ?? null;
-  const planned = suggestion?.sets ?? 0;
+  const nextReps = scheduled?.reps ?? (suggestion?.reps || machine.repRange[1]);
+  const nextWeight = lastToday?.weight ?? found ?? scheduled?.weight ?? suggestion?.weight ?? null;
+  const planned = scheduled?.sets ?? suggestion?.sets ?? 0;
   const setLine = (w: number | null) => (!w ? `${nextReps} reps` : machine.load === 'assisted' ? `${nextReps} reps, ${kg(w)} help` : `${kg(w)} × ${nextReps}`);
   const bar = cardio
     ? { label: todaySets.length ? `${todaySets.length} logged today` : 'Cardio', value: lastToday ? setText(lastToday, true) : 'Log a session', action: 'Log' }
@@ -459,7 +464,19 @@ export default function MachineScreen() {
         {(dismiss) => (
           <>
             {firstVisit ? <StartGuide machine={machine} reps={machine.repRange[1]} state={guide} onChange={(next) => setGuides((g) => ({ ...g, [guideKey]: next }))} /> : null}
-            {guiding || found != null ? null : suggestion ? (
+            {guiding || found != null ? null : scheduled ? (
+              <View style={{ gap: 6 }}>
+                <H2>
+                  {scheduled.sets} sets of {scheduled.reps}
+                  {scheduled.each ? ' each side' : ''}
+                  {scheduled.weight != null ? ` · ${homeWeightText(machine.id, scheduled.weight)}` : ''}
+                </H2>
+                <Small>
+                  Week {scheduled.week} of {WEEKS} of {programmeInfo('women_home').name}. The programme sets the {scheduled.weight != null ? 'weight and reps' : 'reps'} of each week and raises them on its own; stop a set early if your form slips.
+                  {scheduled.weight != null ? ' If the last reps feel easy, use the next weight up; if you cannot finish the set, go one down.' : ''}
+                </Small>
+              </View>
+            ) : suggestion ? (
               <View style={{ gap: 6 }}>
                 {/* The headline has the board's full width; its tag follows it instead of squeezing it into three lines. */}
                 <H2>{suggestion.headline}</H2>
@@ -486,7 +503,7 @@ export default function MachineScreen() {
                 <SetLogger
                   machine={machine}
                   initialWeight={nextWeight ?? undefined}
-                  initialReps={suggestion?.reps}
+                  initialReps={scheduled?.reps ?? suggestion?.reps}
                   onLog={async (w, r, rpe) => {
                     await onLog(w, r, rpe);
                     dismiss();

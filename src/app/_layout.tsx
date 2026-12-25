@@ -49,7 +49,7 @@ export default function RootLayout() {
             <Stack.Screen name="reminder" options={{ title: 'GYM REMINDER' }} />
             <Stack.Screen name="setup" options={{ title: 'ABOUT YOU' }} />
             <Stack.Screen name="day/[date]" options={{ title: 'DAY' }} />
-            <Stack.Screen name="programme" options={{ title: 'BEGINNER PROGRAMME' }} />
+            <Stack.Screen name="programme" options={{ title: 'PROGRAMMES' }} />
             <Stack.Screen name="words" options={{ title: 'GYM WORDS' }} />
           </Stack>
         </ClipProvider>
