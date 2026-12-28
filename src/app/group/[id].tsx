@@ -3,8 +3,6 @@ import { ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ExerciseTile, inPairs, TileRow } from '@/components/ExerciseTile';
 import { Body, Chip, H1, H2, H3, Label, Row, Screen, SearchField, Small } from '@/components/ui';
-import { sourceFor } from '@/data/catalog';
-import { isGentle } from '@/data/gentle';
 import { GEAR, GEAR_ORDER, groupById, type GearId } from '@/data/groups';
 import { MACHINE_BY_ID } from '@/data/machines';
 import { MUSCLES } from '@/data/muscles';
@@ -21,9 +19,7 @@ const isGear = (g: string | undefined): g is GearId => !!g && g in GEAR;
  */
 export default function GroupScreen() {
   // `gear` opens on one kind of equipment; `q` carries a search over from the Library.
-  // `gentle` carries the Library's Gentle filter over.
-  const { id, gear: gearParam, q: qParam, gentle: gentleParam } = useLocalSearchParams<{ id: string; gear?: string; q?: string; gentle?: string }>();
-  const [gentle, setGentle] = useState(gentleParam === '1');
+  const { id, gear: gearParam, q: qParam } = useLocalSearchParams<{ id: string; gear?: string; q?: string }>();
   const group = groupById(id);
   const [gear, setGear] = useState<GearId | 'all'>(isGear(gearParam) ? gearParam : 'all');
   const [q, setQ] = useState(qParam ?? '');
@@ -33,11 +29,11 @@ export default function GroupScreen() {
     const s = q.trim().toLowerCase();
     return GEAR_ORDER.filter((g) => gear === 'all' || g === gear)
       .map((g) => {
-        const ways = group.ways.filter((w) => w.gear === g && (!s || w.search.includes(s)) && (!gentle || isGentle(w, sourceFor(w.variation)?.level)));
+        const ways = group.ways.filter((w) => w.gear === g && (!s || w.search.includes(s)));
         return { title: GEAR[g].name, count: ways.length, data: inPairs(ways) };
       })
       .filter((sec) => sec.count > 0);
-  }, [group, gear, q, gentle]);
+  }, [group, gear, q]);
 
   if (!group) {
     return (
@@ -76,10 +72,6 @@ export default function GroupScreen() {
                 ))}
               </ScrollView>
             ) : null}
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Small style={{ flex: 1 }}>{gentle ? 'Showing gentle exercises only: beginner level, on a machine, a cable or a band, or on the floor.' : 'Gentle shows only beginner exercises on a machine, a cable or a band, or on the floor.'}</Small>
-              <Chip label="Gentle" active={gentle} onPress={() => setGentle((g) => !g)} />
-            </Row>
             {group.ways.length >= SEARCH_FROM ? <SearchField placeholder={`Search ${group.ways.length} exercises`} value={q} onChangeText={setQ} /> : null}
           </View>
         }
@@ -90,7 +82,7 @@ export default function GroupScreen() {
           </Row>
         )}
         ItemSeparatorComponent={() => <View style={{ height: space.sm }} />}
-        ListEmptyComponent={<Small style={{ marginTop: space.xl, textAlign: 'center' }}>{gentle ? 'No gentle exercise here matches. Turn Gentle off to see the rest.' : 'No exercise matches that search.'}</Small>}
+        ListEmptyComponent={<Small style={{ marginTop: space.xl, textAlign: 'center' }}>No exercise matches that search.</Small>}
         renderItem={({ item: row }) => (
           <TileRow>
             {row.map((w) => (

@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Body, Button, Card, Cells, Chip, ChipRow, H2, H3, Label, Platform, Row, Screen, Segments, Small } from '@/components/ui';
@@ -50,7 +50,9 @@ const HOME_STAGES = [
  */
 export default function ProgrammeScreen() {
   const db = useSQLiteContext();
-  const [chosen, setChosen] = useState<ProgrammeId | null>(null);
+  // `id` opens on one programme: the one the start page recommended.
+  const { id: asked } = useLocalSearchParams<{ id?: string }>();
+  const [chosen, setChosen] = useState<ProgrammeId | null>(PROGRAMMES.some((p) => p.id === asked) ? (asked as ProgrammeId) : null);
   const [days, setDays] = useState<number[]>(DEFAULT_DAYS);
   const [kit, setKit] = useState<HomeKit>('none');
   const [gym, setGym] = useState<string[] | null>(null);

@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSQLiteContext } from 'expo-sqlite';
 import { ActiveWorkoutPanel, StartWorkoutPanel } from '@/components/ActiveWorkoutPanel';
 import { MachineThumb } from '@/components/MachineThumb';
 import { Body, Chip, H3, Label, Row, Screen, ScreenTitle, SearchField, Segments, Small } from '@/components/ui';
 import { WayThumb } from '@/components/WayRow';
-import { exerciseName, sourceFor, variationsFor } from '@/data/catalog';
-import { isGentle } from '@/data/gentle';
+import { exerciseName, variationsFor } from '@/data/catalog';
 import { allGroups, AREAS, GEAR, GEAR_ORDER, type GearId, type Group, type Way } from '@/data/groups';
 import { CATEGORY_LABEL, MACHINES, type Category, type Machine } from '@/data/machines';
 import { MUSCLES } from '@/data/muscles';
@@ -46,8 +46,6 @@ export default function LibraryScreen() {
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState<(typeof CATS)[number]>('all');
   const [gear, setGear] = useState<(typeof GEARS)[number]>('all');
-  // Gentle: only beginner exercises on a machine, a cable or a band, or on the floor.
-  const [gentle, setGentle] = useState(false);
   const [lastTrained, setLastTrained] = useState<Record<string, number>>({});
   const [gymIds, setGymIds] = useState<string[] | null>(null);
   const profile = useProfile();
@@ -104,7 +102,7 @@ export default function LibraryScreen() {
       const data: GroupHit[] = [];
       for (const group of allGroups()) {
         if (group.area !== area.id) continue;
-        const ways = group.ways.filter((w) => (gear === 'all' || w.gear === gear) && (!gentle || isGentle(w, sourceFor(w.variation)?.level)));
+        const ways = group.ways.filter((w) => (gear === 'all' || w.gear === gear));
         if (!ways.length) continue;
         if (!q) {
           data.push({ group, ways, hits: [] });
@@ -116,7 +114,7 @@ export default function LibraryScreen() {
       }
       return { title: area.name, data };
     }).filter((section) => section.data.length);
-  }, [mode, query, gear, gentle]);
+  }, [mode, query, gear]);
 
   // A search looks through the whole library, not just the category that happened to be selected.
   const onSearch = (text: string) => {
@@ -131,7 +129,15 @@ export default function LibraryScreen() {
 
   // The platform leads the list unless you are searching: the workout in progress, or the two ways to start one.
   // While the first read is still out (undefined) it shows nothing, so the idle panel never flashes before a running workout.
-  const header = query.trim() ? undefined : workout ? <ActiveWorkoutPanel workout={workout} /> : workout === null ? <StartWorkoutPanel onStartEmpty={startEmpty} /> : undefined;
+  const panel = workout ? <ActiveWorkoutPanel workout={workout} /> : workout === null ? <StartWorkoutPanel onStartEmpty={startEmpty} /> : null;
+  // The way in to gentle exercises: always in Exercises, and in Machines for someone new or with something that needs care.
+  const gentleLink = mode === 'exercises' || profile?.experience === 'new' || !!profile?.care.length;
+  const header = query.trim() ? undefined : (
+    <View style={{ gap: space.sm, marginBottom: mode === 'machines' ? 0 : space.xs }}>
+      {panel}
+      {gentleLink ? <GentleLink /> : null}
+    </View>
+  );
 
   return (
     <Screen>
@@ -150,6 +156,7 @@ export default function LibraryScreen() {
         <SearchField placeholder={mode === 'machines' ? 'Search machines, exercises or muscles' : 'Search exercises or muscles'} value={query} onChangeText={onSearch} />
       </View>
       <View>
+        <Label style={styles.rowLabel}>{mode === 'machines' ? 'Type of station' : 'Equipment'}</Label>
         {mode === 'machines' ? (
           <FlatList
             key="cats"
@@ -174,11 +181,10 @@ export default function LibraryScreen() {
             data={GEARS}
             keyExtractor={(g) => g}
             contentContainerStyle={styles.chips}
-            ListHeaderComponent={<Chip label="Gentle" active={gentle} onPress={() => setGentle((g) => !g)} />}
-            ListHeaderComponentStyle={{ marginRight: space.sm }}
-            renderItem={({ item }) => <Chip label={item === 'all' ? 'Any equipment' : GEAR[item].name} active={gear === item} onPress={() => setGear(item)} />}
+            renderItem={({ item }) => <Chip label={item === 'all' ? 'Any' : GEAR[item].name} active={gear === item} onPress={() => setGear(item)} />}
           />
         )}
+        <Small style={styles.effect}>{mode === 'machines' ? catLine(cat, machines.length, gymIds) : gearLine(gear, movements.reduce((a, s) => a + s.data.reduce((b, r) => b + r.ways.length, 0), 0))}</Small>
       </View>
       {mode === 'machines' ? (
         <FlatList
@@ -211,13 +217,48 @@ export default function LibraryScreen() {
             </Row>
           )}
           ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-          renderItem={({ item }) => <MovementRow row={item} gear={gear} gentle={gentle} query={query.trim()} />}
+          renderItem={({ item }) => <MovementRow row={item} gear={gear} query={query.trim()} />}
           ListEmptyComponent={
             <Nothing text={query.trim() ? 'No exercise or muscle matches that. Try a shorter word, or another kind of equipment.' : `Nothing in the library uses ${gear === 'all' ? 'that' : GEAR[gear].using}.`} />
           }
         />
       )}
     </Screen>
+  );
+}
+
+/** What the station chips show, said under them. */
+const CAT_LINE: Record<Category, string> = {
+  push: 'Presses and flys for the chest, shoulders and the backs of the arms.',
+  pull: 'Pulldowns, rows and curls for the back and the fronts of the arms.',
+  legs: 'Presses, squats and curls for the legs and glutes.',
+  core: 'Machines for the stomach and the lower back.',
+  cardio: 'Treadmills, bikes, rowers, steppers and a rope.',
+  free: 'Barbells, dumbbells, kettlebells, plates and the benches and racks they go with.',
+  functional: 'Your body weight, bands, balls, bars, straps and the cable machine.',
+};
+
+function catLine(cat: (typeof CATS)[number], shown: number, gym: string[] | null) {
+  if (cat === 'all') return `All ${MACHINES.length} stations. Pick a type to see fewer.`;
+  if (cat === 'mygym') return gym ? `The ${gym.length} stations you scanned at your gym.` : 'Only the stations at your gym, once you have scanned it.';
+  return `${shown} stations. ${CAT_LINE[cat]}`;
+}
+
+function gearLine(gear: (typeof GEARS)[number], shown: number) {
+  return gear === 'all' ? `All ${shown} exercises, whatever they need. Pick equipment to see only what you can do with it.` : `${shown} exercises with ${GEAR[gear].using}.`;
+}
+
+/** The way in to gentle exercises: its own pages, sorted by what you have. */
+function GentleLink() {
+  return (
+    <Pressable onPress={() => router.push('/gentle')} accessibilityRole="button" android_ripple={{ color: 'rgba(242,239,232,0.10)' }} style={({ pressed }) => [styles.gentle, pressed && { opacity: 0.82 }]}>
+      <Ionicons name="leaf-outline" size={24} color={colors.text} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <H3>Gentle exercises</H3>
+        <Small>Easy beginner moves, sorted by what you have.</Small>
+      </View>
+      <Ionicons name="chevron-forward" size={22} color={colors.accent} />
+    </Pressable>
   );
 }
 
@@ -255,10 +296,10 @@ function MachineRow({ machine, hits, last }: { machine: Machine; hits: Hit[]; la
 }
 
 /** One movement: what it is, and what you can do it with. */
-function MovementRow({ row, gear, gentle, query }: { row: GroupHit; gear: GearId | 'all'; gentle: boolean; query: string }) {
+function MovementRow({ row, gear, query }: { row: GroupHit; gear: GearId | 'all'; query: string }) {
   const { group, ways, hits } = row;
   // Opens on the equipment and the search already chosen, so the page shows what the row promised.
-  const open = () => router.push({ pathname: '/group/[id]', params: { id: group.id, ...(gear !== 'all' ? { gear } : {}), ...(gentle ? { gentle: '1' } : {}), ...(hits.length && query ? { q: query } : {}) } });
+  const open = () => router.push({ pathname: '/group/[id]', params: { id: group.id, ...(gear !== 'all' ? { gear } : {}), ...(hits.length && query ? { q: query } : {}) } });
   return (
     <Pressable onPress={open} accessibilityRole="button" android_ripple={{ color: 'rgba(242,239,232,0.10)' }} style={({ pressed }) => [styles.row, pressed && { opacity: 0.82 }]}>
       <WayThumb way={hits[0] ?? ways[0]} width={108} height={76} />
@@ -291,7 +332,10 @@ function Matches({ names }: { names: string[] }) {
 const styles = StyleSheet.create({
   modes: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.sm },
   search: { paddingHorizontal: space.lg, paddingBottom: space.sm },
-  chips: { paddingHorizontal: space.lg, gap: space.sm, paddingBottom: space.sm },
+  chips: { paddingHorizontal: space.lg, gap: space.sm },
+  rowLabel: { paddingHorizontal: space.lg },
+  effect: { paddingHorizontal: space.lg, paddingBottom: space.sm },
+  gentle: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.md, minHeight: 64, overflow: 'hidden' },
   list: { paddingHorizontal: space.lg, gap: 10, paddingBottom: 40 },
   sections: { paddingHorizontal: space.lg, paddingBottom: 40 },
   sectionHead: { justifyContent: 'space-between', alignItems: 'flex-end', marginTop: space.lg, marginBottom: space.sm, paddingBottom: 6, borderBottomWidth: 1, borderColor: colors.border },

@@ -48,6 +48,9 @@ export default function RootLayout() {
             <Stack.Screen name="history/[id]" options={{ title: 'SESSION' }} />
             <Stack.Screen name="reminder" options={{ title: 'GYM REMINDER' }} />
             <Stack.Screen name="setup" options={{ title: 'ABOUT YOU' }} />
+            <Stack.Screen name="start" options={{ title: 'YOUR START' }} />
+            <Stack.Screen name="gentle/index" options={{ title: 'GENTLE EXERCISES' }} />
+            <Stack.Screen name="gentle/[kind]" options={{ title: 'GENTLE' }} />
             <Stack.Screen name="day/[date]" options={{ title: 'DAY' }} />
             <Stack.Screen name="programme" options={{ title: 'PROGRAMMES' }} />
             <Stack.Screen name="words" options={{ title: 'GYM WORDS' }} />

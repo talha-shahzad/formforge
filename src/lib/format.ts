@@ -60,3 +60,8 @@ export function thousands(n: number) {
 export function minutesSince(ts: number, now = Date.now()) {
   return Math.max(0, Math.round((now - ts) / 60000));
 }
+
+/** "knees", "knees and shoulders", "knees, shoulders and lower back". */
+export function listOf(words: string[]) {
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
